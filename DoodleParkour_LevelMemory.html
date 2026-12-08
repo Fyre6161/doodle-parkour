@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="en"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Doodle Parkour</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 1000px;
+            max-height: 800px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            background-color: #fdf6e3;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Mobile Touch Controls */
+        #touch-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 10px;
+            box-sizing: border-box;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        @media (hover: none) and (pointer: coarse) {
+            #touch-controls {
+                opacity: 0.8;
+                pointer-events: auto;
+            }
+        }
+
+        .ctrl-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.1);
+            border: 3px solid rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: rgba(0,0,0,0.6);
+            user-select: none;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            line-height: 1;
+        }
+       
+        .btn:active {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        #btn-cycle { width: 65px; font-size: 14px; border-radius: 10px; }
+        #btn-use { width: 65px; font-size: 14px; border-radius: 10px; background: rgba(50, 150, 255, 0.2); }
+        #btn-use:active { background: rgba(50, 150, 255, 0.5); }
+       
+        #btn-shoot { width: 65px; font-size: 14px; border-radius: 10px; background: rgba(255, 100, 100, 0.2); }
+        #btn-shoot:active { background: rgba(255, 100, 100, 0.5); }
+       
+        #btn-melee { width: 65px; font-size: 14px; border-radius: 10px; background: rgba(255, 165, 0, 0.2); }
+        #btn-melee:active { background: rgba(255, 165, 0, 0.5); }
+
+        #btn-draw-open { position: absolute; top: 20px; right: 20px; width: auto; height: 40px; padding: 0 15px; font-size: 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.7); z-index: 15; cursor: pointer; border: 3px solid #222; font-weight: bold; display: flex; align-items: center; justify-content: center; box-sizing: border-box; user-select: none; font-family: Arial, sans-serif; }
+        #btn-draw-open:active { background: rgba(200, 200, 200, 0.7); }
+       
+        #draw-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            font-family: 'Caveat', cursive; background: rgba(253, 246, 227, 0.95); z-index: 20;
+            box-sizing: border-box; padding: 10px; overflow-y: auto;
+            justify-content: center; justify-content: safe center;
+        }
+        #draw-overlay h2 { margin: 0 0 4px; font-size: 40px; text-align: center; }
+        #draw-overlay p { margin: 6px 0; }
+        #customDrawCanvas { width: min(240px, 70vw, 38vh); height: auto; aspect-ratio: 1 / 1; flex-shrink: 0; box-sizing: content-box; background: #fff; border: 3px solid #222; border-radius: 5px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; margin: 6px 0; }
+        #customToolAction { font-size: 20px; padding: 5px; text-align: center; border: 2px solid #222; border-radius: 5px; width: 250px; font-family: Arial, sans-serif; }
+
+        /* Start Screen overlay */
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Caveat', cursive;
+            background: rgba(253, 246, 227, 0.8);
+            z-index: 10;
+        }
+
+        h1 { font-size: 60px; color: #222; margin-bottom: 10px; text-align: center; }
+        p { font-size: 24px; color: #444; text-align: center; max-width: 600px; }
+
+        button.start-btn {
+            font-family: 'Caveat', cursive;
+            font-size: 32px;
+            padding: 10px 40px;
+            background: transparent;
+            border: 3px solid #222;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 30px;
+            transition: all 0.2s;
+            color: #222;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.2);
+        }
+
+        button.start-btn:hover {
+            background: #222;
+            color: #fdf6e3;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+            transform: translate(2px, 2px);
+        }
+    </style>
+<script src="/_sdk/resizing_sdk.js"></script></head>
+<body data-html-import-id="html-import-0" data-template-id="__page-root" style="background: rgb(26, 26, 26);">
+
+<div id="game-container" data-html-import-id="html-import-1" data-template-id="div-0" class="canva-container" style="background: rgb(253, 246, 227);">
+    <canvas id="gameCanvas" width="1000" height="800" data-html-import-id="html-import-2"></canvas>
+   
+    <div id="btn-draw-open" data-html-import-id="html-import-3" data-template-id="div-1" class="canva-container" style="background: rgba(255, 255, 255, 0.7); color: rgb(0, 0, 0); font-weight: 700; font-size: 16px;">✏️ Draw Tool</div>
+
+    <div id="draw-overlay" data-html-import-id="html-import-4" data-template-id="div-2" class="canva-container" style="background: rgba(253, 246, 227, 0.95); font-family: Caveat;">
+        <h2 data-html-import-id="html-import-5" data-template-id="h2-3" class="canva-text" style="color: rgb(0, 0, 0);">Draw a Custom Tool!</h2>
+        <canvas id="customDrawCanvas" width="240" height="240" data-html-import-id="html-import-6" data-template-id="canvas-4" style="background: rgb(255, 255, 255);"></canvas>
+        <p data-html-import-id="html-import-7" data-template-id="p-5" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"><canva-inline-text data-template-id="canva-inline-text-6" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;">Functionality: </canva-inline-text><input type="text" id="customToolAction" placeholder="e.g., shoot, slash, jump, fly" data-html-import-id="html-import-8" data-template-id="input-7" class="canva-input" style="background: rgb(255, 255, 255); font-family: Arial; font-size: 20px;"></p>
+        <div style="display:flex; gap: 15px;" data-html-import-id="html-import-9">
+            <button class="start-btn canva-button" id="btnSaveCustom" style="font-size: 24px; padding: 5px 20px; margin-top: 10px; color: rgb(34, 34, 34); font-family: Caveat;" data-html-import-id="html-import-10" data-template-id="button-8">Save</button>
+            <button class="start-btn canva-button" id="btnClearCustom" style="font-size: 24px; padding: 5px 20px; margin-top: 10px; color: rgb(34, 34, 34); font-family: Caveat;">Clear</button>
+            <button class="start-btn canva-button" id="btnCancelCustom" style="font-size: 24px; padding: 5px 20px; margin-top: 10px; color: rgb(34, 34, 34); font-family: Caveat;" data-html-import-id="html-import-11" data-template-id="button-9">Cancel</button>
+        </div>
+    </div>
+
+    <div id="overlay" data-html-import-id="html-import-12" data-template-id="div-10" class="canva-container" style="background: rgba(253, 246, 227, 0.8); font-family: Caveat;">
+        <h1 data-html-import-id="html-import-13" data-template-id="h1-11" class="canva-text" style="color: rgb(34, 34, 34); font-size: 60px;">Doodle Parkour</h1>
+        <p data-html-import-id="html-import-14" data-template-id="p-12" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"><canva-inline-text data-template-id="canva-inline-text-13" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;">Use [W][A][S][D] or Arrows to move and jump.</canva-inline-text><br data-html-import-id="html-import-15"><canva-inline-text data-template-id="canva-inline-text-14" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;">Press </canva-inline-text><b data-html-import-id="html-import-16" data-template-id="b-15" class="canva-text" style="color: rgb(68, 68, 68);">[P]</b><canva-inline-text data-template-id="canva-inline-text-16" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"> or click 'Draw Tool' to make custom weapons!</canva-inline-text><br data-html-import-id="html-import-17"><canva-inline-text data-template-id="canva-inline-text-17" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;">Press </canva-inline-text><b data-html-import-id="html-import-18" data-template-id="b-18" class="canva-text" style="color: rgb(68, 68, 68);">[Q]</b><canva-inline-text data-template-id="canva-inline-text-19" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"> to quickly equip your custom drawn item.</canva-inline-text><br data-html-import-id="html-import-19"><canva-inline-text data-template-id="canva-inline-text-20" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;">Press </canva-inline-text><b data-html-import-id="html-import-20" data-template-id="b-21" class="canva-text" style="color: rgb(68, 68, 68);">[C]</b><canva-inline-text data-template-id="canva-inline-text-22" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"> to Melee Combo, and </canva-inline-text><b data-html-import-id="html-import-21" data-template-id="b-23" class="canva-text" style="color: rgb(68, 68, 68);">[F]</b><canva-inline-text data-template-id="canva-inline-text-24" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"> to shoot ink!</canva-inline-text><br data-html-import-id="html-import-22"><canva-inline-text data-template-id="canva-inline-text-25" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;">Hold </canva-inline-text><b data-html-import-id="html-import-23" data-template-id="b-26" class="canva-text" style="color: rgb(68, 68, 68);">[Shift]</b><canva-inline-text data-template-id="canva-inline-text-27" class="canva-text" style="color: rgb(68, 68, 68); font-size: 24px;"> to use your currently active tool.</canva-inline-text></p>
+        <button class="start-btn canva-button" id="btnStartGame" data-html-import-id="html-import-24" data-template-id="button-28" style="color: rgb(34, 34, 34); font-family: Caveat; font-size: 32px;">Play Game</button>
+        <button class="start-btn canva-button" id="btnNewGame" style="color: rgb(34, 34, 34); font-family: Caveat; font-size: 22px; margin-top: 8px;">New Game / Reset Save</button>
+    </div>
+
+    <div id="touch-controls" data-html-import-id="html-import-25">
+        <div class="ctrl-group" data-html-import-id="html-import-26">
+            <div class="btn canva-container" id="btn-left" data-html-import-id="html-import-27" data-template-id="div-29" style="background: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 20px;">←</div>
+            <div class="btn canva-container" id="btn-right" data-html-import-id="html-import-28" data-template-id="div-30" style="background: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 20px;">→</div>
+        </div>
+        <div class="ctrl-group" data-html-import-id="html-import-29">
+            <div class="btn canva-container" id="btn-melee" data-html-import-id="html-import-30" data-template-id="div-31" style="background: rgba(255, 165, 0, 0.2); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 14px;">HIT</div>
+            <div class="btn canva-container" id="btn-shoot" data-html-import-id="html-import-31" data-template-id="div-32" style="background: rgba(255, 100, 100, 0.2); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 14px;">FIRE</div>
+            <div class="btn canva-container" id="btn-cycle" data-html-import-id="html-import-32" data-template-id="div-33" style="background: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 14px;">Cycle
+Tool</div>
+            <div class="btn canva-container" id="btn-use" data-html-import-id="html-import-34" data-template-id="div-34" style="background: rgba(50, 150, 255, 0.2); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 14px;">USE</div>
+            <div class="btn canva-container" id="btn-jump" data-html-import-id="html-import-35" data-template-id="div-35" style="background: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.6); font-family: Arial; font-weight: 700; font-size: 20px;">↑</div>
+        </div>
+    </div>
+</div>
+
+<script data-html-import-id="html-import-36">
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const overlay = document.getElementById('overlay');
+
+    // Canvas resizing
+    function resize() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Game Variables
+    let gameState = 'start';
+    let frameCount = 0;
+    let cameraX = 0;
+    let cameraY = 0;
+    let deathCount = 0;
+    let currentLevel = 1;
+    const SAVE_KEY = 'doodleParkourSave_v1';
+    let highestUnlockedLevel = 1;
+    let timeFreezeTimer = 0;
+
+    function readSave() {
+        try {
+            const raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return null;
+            const data = JSON.parse(raw);
+            if (!data || data.version !== 1 || !Number.isInteger(data.currentLevel)) return null;
+            return data;
+        } catch (error) {
+            console.warn('Could not read Doodle Parkour save:', error);
+            return null;
+        }
+    }
+
+    function saveGame() {
+        try {
+            const data = {
+                version: 1,
+                currentLevel,
+                highestUnlockedLevel: Math.max(highestUnlockedLevel, currentLevel),
+                deathCount,
+                levelData: JSON.parse(JSON.stringify(levelData)),
+                boss: boss ? JSON.parse(JSON.stringify(boss)) : null
+            };
+            localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+            highestUnlockedLevel = data.highestUnlockedLevel;
+            updateSaveButtons();
+        } catch (error) {
+            console.warn('Could not save Doodle Parkour progress:', error);
+        }
+    }
+
+    function updateSaveButtons() {
+        const saved = readSave();
+        const playButton = document.getElementById('btnStartGame');
+        const newButton = document.getElementById('btnNewGame');
+        if (playButton) playButton.textContent = saved ? `Continue Level ${saved.currentLevel}` : 'Play Game';
+        if (newButton) newButton.style.display = saved ? 'inline-block' : 'none';
+    }
+
+    function clearSave() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (error) { console.warn('Could not clear save:', error); }
+        highestUnlockedLevel = 1;
+    }
+
+    window.addEventListener('pagehide', () => {
+        if (gameState === 'playing') saveGame();
+    });
+    let projectiles = [];
+    let particles = [];
+    let boss = null;
+
+    // --- TOOL SYSTEM ---
+    const toolList = [
+        { id: 'grapple', name: '1: Grappling Arm', type: 'hold' },
+        { id: 'jetpack', name: '2: Ink Jetpack', type: 'hold', fuel: 100, maxFuel: 100 },
+        { id: 'dash', name: '3: Dash Boots', type: 'press', cooldown: 0, maxCooldown: 60 },
+        { id: 'umbrella', name: '4: Parachute', type: 'hold' },
+        { id: 'spring', name: '5: Spring Shoes', type: 'press', cooldown: 0, maxCooldown: 90 },
+        { id: 'blink', name: '6: Eraser Blink', type: 'press', cooldown: 0, maxCooldown: 120 },
+        { id: 'shield', name: '7: Bubble Shield', type: 'press', cooldown: 0, maxCooldown: 300, active: false },
+        { id: 'shrink', name: '8: Shrink Ray', type: 'press', cooldown: 0, maxCooldown: 300, timer: 0 },
+        { id: 'stopwatch', name: '9: Stopwatch', type: 'press', cooldown: 0, maxCooldown: 400 },
+        { id: 'marker', name: '0: Magic Marker', type: 'press', cooldown: 0, maxCooldown: 180 },
+        { id: 'custom', name: '✏️ Custom Tool [Q]', type: 'press', cooldown: 0, maxCooldown: 30, behavior: 'shoot', image: null }
+    ];
+    let currentToolIndex = 0;
+    let usingTool = false;
+    let grapplePoint = null;
+
+    // Input Handling
+    const keys = { left: false, right: false, jump: false, use: false };
+   
+    window.addEventListener('keydown', e => {
+        // Typing in the draw UI (or any text field) must not drive the game.
+        if (gameState === 'drawing') return;
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+            if(!keys.jump && gameState === 'playing') player.attemptJump();
+            keys.jump = true;
+        }
+        if (e.code === 'KeyF' && gameState === 'playing') player.shoot();
+        if (e.code === 'KeyC' && gameState === 'playing') player.meleeAttack();
+        if (e.code === 'KeyP' && (gameState === 'playing' || gameState === 'start')) openDrawUI();
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+            if (!usingTool) activatePressTool();
+            usingTool = true;
+        }
+       
+        // Quick custom tool selection
+        if (e.code === 'KeyQ' && gameState === 'playing') {
+            currentToolIndex = toolList.findIndex(t => t.id === 'custom');
+            cancelHoldTools();
+        }
+
+        // Tool Selection (1-0)
+        const keyMap = {'Digit1':0,'Digit2':1,'Digit3':2,'Digit4':3,'Digit5':4,'Digit6':5,'Digit7':6,'Digit8':7,'Digit9':8,'Digit0':9};
+        if (keyMap[e.code] !== undefined && gameState === 'playing') {
+            currentToolIndex = keyMap[e.code];
+            cancelHoldTools();
+        }
+    });
+
+    window.addEventListener('keyup', e => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.jump = false;
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') {
+            usingTool = false;
+            cancelHoldTools();
+        }
+    });
+
+    // Touch controls
+    const setupTouch = (id, action) => {
+        const el = document.getElementById(id);
+        el.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (action === 'cycle') {
+                currentToolIndex = (currentToolIndex + 1) % toolList.length;
+                cancelHoldTools();
+            } else if (action === 'use') {
+                if (!usingTool) activatePressTool();
+                usingTool = true;
+            } else {
+                if(action === 'jump' && !keys.jump && gameState === 'playing') player.attemptJump();
+                keys[action] = true;
+            }
+        });
+        el.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (action === 'use') {
+                usingTool = false;
+                cancelHoldTools();
+            } else if (action !== 'cycle') {
+                keys[action] = false;
+            }
+        });
+    };
+    setupTouch('btn-left', 'left');
+    setupTouch('btn-right', 'right');
+    setupTouch('btn-jump', 'jump');
+    setupTouch('btn-use', 'use');
+    setupTouch('btn-cycle', 'cycle');
+   
+    document.getElementById('btn-shoot').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameState === 'playing') player.shoot();
+    });
+
+    document.getElementById('btn-melee').addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (gameState === 'playing') player.meleeAttack();
+    });
+
+    // --- DRAW UI LOGIC ---
+    const drawOverlay = document.getElementById('draw-overlay');
+    const drawC = document.getElementById('customDrawCanvas');
+    const drawCtx = drawC.getContext('2d');
+    const drawTitle = drawOverlay.querySelector('h2');
+    const DRAW_TITLE = drawTitle.textContent;
+    let isDrawingTool = false;
+    let lastDrawPos = null;
+    let stateBeforeDraw = 'playing';
+
+    document.getElementById('btn-draw-open').addEventListener('click', openDrawUI);
+    document.getElementById('btnSaveCustom').addEventListener('click', saveCustomTool);
+    document.getElementById('btnClearCustom').addEventListener('click', clearDrawCanvas);
+    document.getElementById('btnCancelCustom').addEventListener('click', closeDrawUI);
+
+    // Canvas pixel coords from a pointer event (the canvas is CSS-scaled, so convert).
+    function getDrawPos(e) {
+        const rect = drawC.getBoundingClientRect();
+        return {
+            x: (e.clientX - rect.left) * (drawC.width / rect.width),
+            y: (e.clientY - rect.top) * (drawC.height / rect.height)
+        };
+    }
+
+    function styleBrush() {
+        drawCtx.strokeStyle = '#111';
+        drawCtx.fillStyle = '#111';
+        drawCtx.lineWidth = 8;
+        drawCtx.lineCap = 'round';
+        drawCtx.lineJoin = 'round';
+    }
+
+    // Pointer events cover mouse, touch and pen in one path. We only preventDefault
+    // on the draw canvas itself so taps on buttons elsewhere keep working on phones.
+    function startDraw(e) {
+        e.preventDefault();
+        try { drawC.setPointerCapture(e.pointerId); } catch (_) {}
+        isDrawingTool = true;
+        styleBrush();
+        lastDrawPos = getDrawPos(e);
+        // A single tap leaves a dot
+        drawCtx.beginPath();
+        drawCtx.arc(lastDrawPos.x, lastDrawPos.y, drawCtx.lineWidth / 2, 0, Math.PI * 2);
+        drawCtx.fill();
+    }
+    function doDraw(e) {
+        if (!isDrawingTool) return;
+        e.preventDefault();
+        const pos = getDrawPos(e);
+        drawCtx.beginPath();
+        drawCtx.moveTo(lastDrawPos.x, lastDrawPos.y);
+        drawCtx.lineTo(pos.x, pos.y);
+        drawCtx.stroke();
+        lastDrawPos = pos;
+    }
+    function endDraw() { isDrawingTool = false; lastDrawPos = null; }
+
+    drawC.addEventListener('pointerdown', startDraw);
+    drawC.addEventListener('pointermove', doDraw);
+    drawC.addEventListener('pointerup', endDraw);
+    drawC.addEventListener('pointercancel', endDraw);
+
+    function clearDrawCanvas() {
+        drawCtx.clearRect(0, 0, drawC.width, drawC.height);
+    }
+
+    function openDrawUI() {
+        if (gameState === 'drawing') return;
+        stateBeforeDraw = gameState;   // works from the start screen, mid-level, or the win screen
+        gameState = 'drawing';
+        // Let go of anything held so the player doesn't keep running while drawing
+        keys.left = keys.right = keys.jump = false;
+        usingTool = false;
+        cancelHoldTools();
+        isDrawingTool = false;
+        drawTitle.textContent = DRAW_TITLE;
+        document.getElementById('customToolAction').value = '';
+        clearDrawCanvas();
+        drawOverlay.style.display = 'flex';
+    }
+
+    function closeDrawUI() {
+        drawOverlay.style.display = 'none';
+        gameState = stateBeforeDraw;
+        if (gameState === 'playing') ensureLoop();
+    }
+
+    // Crop the drawing to its ink and center it in a square, so the doodle fills
+    // its in-game sprite instead of being a speck in a mostly-empty 240px square.
+    // Returns null when nothing has been drawn.
+    function makeSpriteFromDrawing() {
+        const w = drawC.width, h = drawC.height;
+        const px = drawCtx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                if (px[(y * w + x) * 4 + 3] > 10) {
+                    if (x < minX) minX = x; if (x > maxX) maxX = x;
+                    if (y < minY) minY = y; if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (maxX < 0) return null;
+        const pad = 4;
+        minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+        maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+        const bw = maxX - minX + 1, bh = maxY - minY + 1;
+        const side = Math.max(bw, bh);
+        const sprite = document.createElement('canvas');
+        sprite.width = sprite.height = side;
+        sprite.getContext('2d').drawImage(drawC, minX, minY, bw, bh, (side - bw) / 2, (side - bh) / 2, bw, bh);
+        return sprite; // a canvas is a valid drawImage source and is ready instantly (no async image load)
+    }
+
+    function saveCustomTool() {
+        const sprite = makeSpriteFromDrawing();
+        if (!sprite) {
+            drawTitle.textContent = 'Draw something first!';
+            setTimeout(() => { if (gameState === 'drawing') drawTitle.textContent = DRAW_TITLE; }, 1500);
+            return;
+        }
+
+        let customTool = toolList.find(t => t.id === 'custom');
+        customTool.image = sprite;
+        customTool.cooldown = 0;
+
+        // Parse behavior
+        let actionTxt = document.getElementById('customToolAction').value.toLowerCase();
+        if (actionTxt.includes('fly') || actionTxt.includes('float')) { customTool.behavior = 'fly'; customTool.type = 'hold'; }
+        else if (actionTxt.includes('jump') || actionTxt.includes('bounce')) { customTool.behavior = 'jump'; customTool.type = 'press'; }
+        else if (actionTxt.includes('slash') || actionTxt.includes('hit') || actionTxt.includes('sword') || actionTxt.includes('melee')) { customTool.behavior = 'slash'; customTool.type = 'press'; }
+        else { customTool.behavior = 'shoot'; customTool.type = 'press'; } // Default
+
+        // Instantly select the new tool
+        currentToolIndex = toolList.findIndex(t => t.id === 'custom');
+        cancelHoldTools();
+
+        closeDrawUI();
+    }
+
+    // Tool Actions
+    function activatePressTool() {
+        if (gameState !== 'playing') return;
+        let t = toolList[currentToolIndex];
+        if (t.cooldown > 0 || t.type !== 'press') return;
+
+        if (t.id === 'dash') {
+            player.vx = player.facingRight ? 15 : -15;
+            player.vy = 0;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'spring') {
+            player.vy = -22;
+            player.onGround = false;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'blink') {
+            player.x += player.facingRight ? 120 : -120;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'shield') {
+            t.active = true;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'shrink') {
+            t.timer = 300;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'stopwatch') {
+            timeFreezeTimer = 180;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'marker') {
+            levelData.push({
+                type: 'platform', temp: true, timer: 180,
+                x: player.x - 30, y: player.y + 10, w: 60, h: 10
+            });
+            player.y -= 5;
+            player.vy = 0;
+            t.cooldown = t.maxCooldown;
+        } else if (t.id === 'custom') {
+            if (t.behavior === 'shoot') player.shoot();
+            else if (t.behavior === 'slash') player.meleeAttack();
+            else if (t.behavior === 'jump') { player.vy = -22; player.onGround = false; }
+            t.cooldown = t.maxCooldown;
+        }
+    }
+
+    function cancelHoldTools() {
+        grapplePoint = null;
+    }
+
+    // Physics Constants
+    const GRAVITY = 0.6;
+    const TERMINAL_VELOCITY = 15;
+    const MOVE_SPEED = 6;
+    const JUMP_FORCE = -16;
+    const WALL_JUMP_X = 8;
+    const WALL_JUMP_Y = -14;
+    const FRICTION = 0.8;
+
+    // Player Object
+    const player = {
+        x: 100, y: 100,
+        baseWidth: 20, baseHeight: 40,
+        width: 20, height: 40,
+        vx: 0, vy: 0,
+        onGround: false,
+        wallSlideDirection: 0,
+        isJumping: false,
+        animFrame: 0,
+        facingRight: true,
+        invulnTimer: 0,
+        shootCooldown: 0,
+        attackTimer: 0,
+        comboStep: 0,
+        comboWindow: 0,
+        currentAttackType: 0,
+
+        reset: function(startX, startY) {
+            this.x = startX;
+            this.y = startY;
+            this.vx = 0;
+            this.vy = 0;
+            this.wallSlideDirection = 0;
+            this.invulnTimer = 0;
+            this.shootCooldown = 0;
+            this.attackTimer = 0;
+            this.comboStep = 0;
+            this.comboWindow = 0;
+            toolList.forEach(t => { t.cooldown = 0; if(t.id==='shield') t.active=false; if(t.id==='jetpack') t.fuel=t.maxFuel; });
+        },
+
+        meleeAttack: function() {
+            if (this.attackTimer > 5) return; // Prevent overlapping attacks
+            if (this.comboWindow === 0) this.comboStep = 0; // Reset combo if window missed
+           
+            this.currentAttackType = this.comboStep;
+            this.attackTimer = 15;
+            this.comboWindow = 45; // Frames allowed to chain the next hit
+            this.comboStep = (this.comboStep + 1) % 3;
+
+            // Step forward slightly for impact
+            if (this.onGround) {
+                this.vx += this.facingRight ? 4 : -4;
+            }
+           
+            // Sword has longer reach
+            let range = this.currentAttackType === 2 ? 45 : 25;
+            let hitX = this.facingRight ? this.x : this.x - range;
+            let hitY = this.y - this.height;
+            let hitW = range;
+            let hitH = this.height;
+
+            // Check Enemies
+            for (let i = levelData.length - 1; i >= 0; i--) {
+                let obj = levelData[i];
+                if (obj.type === 'enemy') {
+                    if (obj.x < hitX + hitW && obj.x + obj.w > hitX &&
+                        obj.y < hitY + hitH && obj.y + obj.h > hitY) {
+                        levelData.splice(i, 1);
+                        createHitEffect(obj.x + obj.w/2, obj.y + obj.h/2, this.currentAttackType === 2);
+                        saveGame();
+                    }
+                }
+            }
+            // Check Boss
+            if (boss && boss.x < hitX + hitW && boss.x + boss.w > hitX &&
+                boss.y < hitY + hitH && boss.y + boss.h > hitY) {
+                boss.hp -= (this.currentAttackType === 2 ? 2 : 1);
+                createHitEffect(this.facingRight ? boss.x : boss.x + boss.w, this.y - 20, this.currentAttackType === 2);
+                saveGame();
+            }
+        },
+
+        shoot: function() {
+            if (this.shootCooldown <= 0) {
+                projectiles.push({
+                    x: this.facingRight ? this.x + 10 : this.x - 10,
+                    y: this.y - 20,
+                    vx: (this.facingRight ? 12 : -12) + (Math.random() * 2 - 1),
+                    vy: -3 + (Math.random() * 2 - 1),
+                    life: 60,
+                    size: 5 + Math.random() * 3
+                });
+                this.shootCooldown = 15;
+            }
+        },
+
+        attemptJump: function() {
+            if (this.onGround) {
+                this.vy = JUMP_FORCE;
+                this.onGround = false;
+                this.isJumping = true;
+            } else if (this.wallSlideDirection !== 0) {
+                this.vy = WALL_JUMP_Y;
+                this.vx = -this.wallSlideDirection * WALL_JUMP_X;
+                this.wallSlideDirection = 0;
+                this.isJumping = true;
+            }
+        },
+
+        update: function() {
+            if (this.invulnTimer > 0) this.invulnTimer--;
+            if (this.shootCooldown > 0) this.shootCooldown--;
+            if (this.attackTimer > 0) this.attackTimer--;
+            if (this.comboWindow > 0) this.comboWindow--;
+
+            // Handle Shrink Tool
+            let shrinkTool = toolList.find(t=>t.id==='shrink');
+            if (shrinkTool.timer > 0) {
+                shrinkTool.timer--;
+                this.width = this.baseWidth * 0.5;
+                this.height = this.baseHeight * 0.5;
+            } else {
+                this.width = this.baseWidth;
+                this.height = this.baseHeight;
+            }
+
+            // Handle Hold Tools
+            let t = toolList[currentToolIndex];
+            if (usingTool && t.type === 'hold') {
+                if (t.id === 'jetpack' && t.fuel > 0) {
+                    this.vy -= 1.2;
+                    t.fuel -= 1.5;
+                } else if (t.id === 'umbrella' && this.vy > 2) {
+                    this.vy = 2; // Glide slowly
+                } else if (t.id === 'grapple') {
+                    if (!grapplePoint) {
+                        let dirX = this.facingRight ? 1 : -1;
+                        let gx = this.x; let gy = this.y - this.height;
+                        for(let i=0; i<60; i++) {
+                            gx += dirX * 6; gy -= 6;
+                            let hit = levelData.find(p => p.type==='platform' && gx>p.x && gx<p.x+p.w && gy>p.y && gy<p.y+p.h);
+                            if(hit) { grapplePoint = {x: gx, y: gy}; break; }
+                        }
+                    }
+                    if (grapplePoint) {
+                        let dx = grapplePoint.x - this.x;
+                        let dy = grapplePoint.y - this.y;
+                        let dist = Math.hypot(dx, dy);
+                        if (dist > 20) {
+                            this.vx += (dx / dist) * 1.5;
+                            this.vy += (dy / dist) * 1.5 - (GRAVITY * 0.8);
+                        }
+                    }
+                } else if (t.id === 'custom' && t.behavior === 'fly') {
+                    this.vy -= 0.8; // Fly upwards
+                }
+            }
+
+            // Recharge jetpack on ground
+            if (this.onGround && t.id === 'jetpack' && !usingTool && t.fuel < t.maxFuel) {
+                t.fuel += 0.5;
+            }
+
+            // Update Tool Cooldowns
+            toolList.forEach(tool => {
+                if (tool.cooldown > 0) tool.cooldown--;
+            });
+
+            // Apply horizontal input
+            if (keys.left) { this.vx -= 1; this.facingRight = false; }
+            if (keys.right) { this.vx += 1; this.facingRight = true; }
+
+            // Cap horizontal speed
+            if (this.vx > MOVE_SPEED && (!usingTool || t.id !== 'dash')) this.vx *= 0.9;
+            else if (this.vx > MOVE_SPEED) this.vx = MOVE_SPEED;
+            if (this.vx < -MOVE_SPEED && (!usingTool || t.id !== 'dash')) this.vx *= 0.9;
+            else if (this.vx < -MOVE_SPEED) this.vx = -MOVE_SPEED;
+
+            // Apply friction if no input
+            if (!keys.left && !keys.right && (!grapplePoint)) {
+                this.vx *= FRICTION;
+                if (Math.abs(this.vx) < 0.5) this.vx = 0;
+            }
+
+            // Apply gravity
+            this.vy += GRAVITY;
+           
+            // Wall slide physics
+            if (this.wallSlideDirection !== 0 && this.vy > 0) {
+                if (this.vy > 3) this.vy = 3;
+            } else if (this.vy > TERMINAL_VELOCITY) {
+                this.vy = TERMINAL_VELOCITY;
+            }
+
+            // Move X & Check
+            this.x += this.vx;
+            this.wallSlideDirection = 0;
+            checkCollisions('x');
+
+            // Move Y & Check
+            this.y += this.vy;
+            this.onGround = false;
+            checkCollisions('y');
+
+            // Animation
+            if (Math.abs(this.vx) > 1 && this.onGround) {
+                this.animFrame += 0.2;
+            } else {
+                this.animFrame = 0;
+            }
+           
+            if (this.y > 2000) die();
+        }
+    };
+
+    // Level Data & Generation
+    let levelData = [];
+
+    function generateProceduralLevel(levelNum) {
+        let data = [];
+        let mapLength = 2500 + (levelNum * 400);
+       
+        data.push({ type: 'platform', x: 0, y: 500, w: 400, h: 50 });
+        data.push({ type: 'text', x: 50, y: 400, text: `LEVEL ${levelNum} - KEEP GOING!` });
+
+        let currentX = 500;
+        let currentY = 500;
+
+        while (currentX < mapLength) {
+            let isWallJump = Math.random() < 0.25;
+           
+            if (isWallJump) {
+                let h = 200 + Math.random() * 300;
+                data.push({ type: 'platform', x: currentX, y: currentY - h + 50, w: 50, h: h });
+                currentX += 200;
+                currentY -= h - 100;
+            } else {
+                let w = 150 + Math.random() * 250;
+                let gap = 120 + Math.random() * 180;
+                let yOffset = (Math.random() - 0.5) * 350;
+               
+                currentY += yOffset;
+                if (currentY > 800) currentY = 800;
+                if (currentY < -1500) currentY = -1500;
+
+                data.push({ type: 'platform', x: currentX, y: currentY, w: w, h: 20 });
+               
+                // Hazards
+                if (Math.random() < 0.85 && w > 80) { // Increased hazard chance and lowered width req
+                    if (Math.random() < 0.3) { // Lowered spike chance to make enemies much more common
+                        data.push({ type: 'spike', x: currentX + w/2 - 30, y: currentY - 30, w: 60, h: 30 });
+                    } else {
+                        data.push({
+                            type: 'enemy',
+                            subType: 'blob',
+                            x: currentX + 10,
+                            y: currentY - 20,
+                            baseY: currentY - 20,
+                            w: 25, h: 25,
+                            startX: currentX, endX: currentX + w,
+                            vx: 1 + Math.random() * 2
+                        });
+                    }
+                }
+               
+                currentX += w + gap;
+            }
+        }
+       
+        data.push({ type: 'platform', x: currentX, y: currentY, w: 300, h: 20 });
+        data.push({ type: 'goal', x: currentX + 100, y: currentY - 40, w: 40, h: 40 });
+       
+        return data;
+    }
+   
+    function loadLevel() {
+        projectiles = [];
+        particles = [];
+        boss = null;
+       
+        if (currentLevel % 10 === 0) {
+            // Boss Arena
+            levelData = [
+                { type: 'platform', x: -50, y: 500, w: 1100, h: 50 },
+                { type: 'platform', x: -50, y: 0, w: 50, h: 500 },
+                { type: 'platform', x: 1000, y: 0, w: 50, h: 500 },
+                { type: 'text', x: 350, y: 150, text: "DEFEAT THE GIANT SCRIBBLE!" }
+            ];
+            boss = {
+                x: 800, y: 400, w: 90, h: 90,
+                vx: -3 - (currentLevel * 0.1), vy: 0,
+                hp: 15 + (currentLevel * 2),
+                maxHp: 15 + (currentLevel * 2),
+                type: 'boss'
+            };
+            player.reset(100, 400);
+        } else if (currentLevel === 1) {
+            levelData = [
+                { type: 'platform', x: 0, y: 500, w: 400, h: 50 },
+                { type: 'text', x: 100, y: 480, text: "Welcome to Parkour!" },
+                { type: 'text', x: 450, y: 400, text: "Jump over!" },
+                { type: 'platform', x: 500, y: 450, w: 100, h: 20 },
+                { type: 'platform', x: 750, y: 400, w: 100, h: 20 },
+                { type: 'platform', x: 1000, y: 200, w: 50, h: 400 },
+                { type: 'text', x: 920, y: 350, text: "Jump at the wall to slide." },
+                { type: 'text', x: 920, y: 380, text: "Try your tools too!" },
+                { type: 'platform', x: 800, y: 150, w: 50, h: 100 },
+                { type: 'platform', x: 850, y: 150, w: 400, h: 20 },
+                { type: 'platform', x: 1300, y: 300, w: 200, h: 20 },
+                { type: 'text', x: 1320, y: 250, text: "Watch out for Ink Blobs!" },
+                { type: 'enemy', subType: 'blob', x: 1350, y: 280, baseY: 280, w: 25, h: 25, startX: 1300, endX: 1450, vx: 1.5 },
+                { type: 'text', x: 1320, y: 280, text: "Don't touch the spikes!" },
+                { type: 'spike', x: 1550, y: 300, w: 150, h: 30 },
+                { type: 'platform', x: 1750, y: 300, w: 200, h: 20 },
+                { type: 'platform', x: 2150, y: 100, w: 300, h: 20 },
+                { type: 'goal', x: 2300, y: 60, w: 40, h: 40 },
+                { type: 'text', x: 2280, y: 40, text: "FINISH!" }
+            ];
+            player.reset(100, 400);
+        } else if (currentLevel === 2) {
+            levelData = [
+                { type: 'platform', x: 0, y: 500, w: 300, h: 50 },
+                { type: 'text', x: 50, y: 450, text: "Level 2: Keep going..." },
+                { type: 'platform', x: 450, y: 400, w: 100, h: 20 },
+                { type: 'spike', x: 650, y: 450, w: 200, h: 30 },
+                { type: 'platform', x: 600, y: 300, w: 50, h: 200 },
+                { type: 'platform', x: 800, y: 200, w: 50, h: 200 },
+                { type: 'platform', x: 1000, y: 100, w: 300, h: 20 },
+                { type: 'enemy', subType: 'blob', x: 1050, y: 80, baseY: 80, w: 25, h: 25, startX: 1000, endX: 1250, vx: 2 },
+                { type: 'door', x: 1150, y: 20, w: 50, h: 80 },
+                { type: 'text', x: 1100, y: -10, text: "A teleport door..." },
+                { type: 'text', x: 1350, y: -80, text: "NEXT AREA" },
+                { type: 'spike', x: 1300, y: 100, w: 300, h: 40 },
+                { type: 'platform', x: 1350, y: -50, w: 80, h: 20 },
+                { type: 'platform', x: 1650, y: 100, w: 300, h: 20 },
+                { type: 'goal', x: 1800, y: 60, w: 40, h: 40 }
+            ];
+            player.reset(100, 400);
+        } else {
+            levelData = generateProceduralLevel(currentLevel);
+            player.reset(100, 400);
+        }
+
+        // Restore this level's world state (for example, enemies already defeated).
+        const savedRun = readSave();
+        if (savedRun && savedRun.currentLevel === currentLevel && Array.isArray(savedRun.levelData)) {
+            levelData = savedRun.levelData;
+            boss = savedRun.boss ? savedRun.boss : null;
+        }
+        saveGame();
+    }
+
+    function createHitEffect(x, y, isSword) {
+        let numDrops = isSword ? 10 : 5;
+        for (let k = 0; k < numDrops; k++) {
+            particles.push({
+                x: x, y: y,
+                vx: (Math.random() - 0.5) * (isSword ? 14 : 8),
+                vy: (Math.random() - 0.5) * (isSword ? 14 : 8),
+                size: Math.random() * 3 + 2,
+                life: 15 + Math.random() * 10
+            });
+        }
+    }
+
+    // Collision Detection
+    function checkCollisions(axis) {
+        for (let obj of levelData) {
+            if (obj.type === 'text') continue;
+
+            let pRect = { x: player.x - player.width/2, y: player.y - player.height, w: player.width, h: player.height };
+            let oRect = (obj.type === 'spike') ? { x: obj.x + 5, y: obj.y + 10, w: obj.w - 10, h: obj.h - 10 } : { x: obj.x, y: obj.y, w: obj.w, h: obj.h };
+
+            if (pRect.x < oRect.x + oRect.w && pRect.x + pRect.w > oRect.x &&
+                pRect.y < oRect.y + oRect.h && pRect.y + pRect.h > oRect.y) {
+               
+                if (obj.type === 'spike' || obj.type === 'enemy') {
+                    die();
+                    return;
+                }
+                if (obj.type === 'goal') { nextLevel(); return; }
+                if (obj.type === 'door') { nextLevel(); return; }
+
+                if (axis === 'x') {
+                    if (player.vx > 0) {
+                        player.x = oRect.x - player.width/2;
+                        player.wallSlideDirection = 1;
+                    } else if (player.vx < 0) {
+                        player.x = oRect.x + oRect.w + player.width/2;
+                        player.wallSlideDirection = -1;
+                    }
+                    player.vx = 0;
+                } else if (axis === 'y') {
+                    if (player.vy > 0) {
+                        player.y = oRect.y;
+                        player.onGround = true;
+                    } else if (player.vy < 0) {
+                        player.y = oRect.y + oRect.h + player.height;
+                    }
+                    player.vy = 0;
+                }
+            }
+        }
+    }
+
+    function die() {
+        if (player.invulnTimer > 0) return;
+        let shieldTool = toolList.find(t=>t.id==='shield');
+        if (shieldTool.active) {
+            shieldTool.active = false;
+            player.invulnTimer = 60; // 1 second invulnerability
+            // bounce off hazard
+            player.vy = -10;
+            player.vx = player.facingRight ? -10 : 10;
+            return;
+        }
+        deathCount++;
+        saveGame();
+        loadLevel();
+    }
+
+    function nextLevel() {
+        currentLevel++;
+        highestUnlockedLevel = Math.max(highestUnlockedLevel, currentLevel);
+        if (currentLevel > 100) win();
+        else loadLevel();
+    }
+
+    function win() {
+        gameState = 'win';
+        overlay.innerHTML = `<h1>You Survived!</h1><p>You beat all 100 levels!<br>Deaths: ${deathCount}</p><button class="start-btn" id="btnRestart">Play Again</button>`;
+        overlay.style.display = 'flex';
+        document.getElementById('btnRestart').addEventListener('click', startGame);
+    }
+
+    // --- DRAWING FUNCTIONS ---
+
+    function drawRoughLine(x1, y1, x2, y2, color='#222', passes=2) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < passes; i++) {
+            ctx.moveTo(x1 + (Math.random()-0.5)*2, y1 + (Math.random()-0.5)*2);
+            ctx.lineTo(x2 + (Math.random()-0.5)*2, y2 + (Math.random()-0.5)*2);
+        }
+        ctx.stroke();
+    }
+
+    function drawRoughRect(x, y, w, h, fill=false, customColor=null) {
+        let c = customColor || '#222';
+        drawRoughLine(x, y, x+w, y, c);
+        drawRoughLine(x+w, y, x+w, y+h, c);
+        drawRoughLine(x+w, y+h, x, y+h, c);
+        drawRoughLine(x, y+h, x, y, c);
+
+        if (fill) {
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < w + h; i += 8) {
+                let startX = Math.max(x, x + i - h);
+                let startY = Math.max(y, y + h - i);
+                let endX = Math.min(x + w, x + i);
+                let endY = Math.min(y + h, y + i);
+                ctx.moveTo(startX + Math.random(), startY + Math.random());
+                ctx.lineTo(endX + Math.random(), endY + Math.random());
+            }
+            ctx.stroke();
+        }
+    }
+
+    function drawDoor(x, y, w, h) {
+        let c = '#222';
+        drawRoughRect(x, y, w, h, false, c);
+        ctx.beginPath(); ctx.arc(x + w - 10, y + h / 2, 4, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+        ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, 10 + Math.sin(frameCount * 0.1) * 5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#222'; ctx.stroke();
+    }
+
+    function drawEnemy(enemy) {
+        let x = enemy.x;
+        let y = enemy.y;
+        let w = enemy.w;
+        let h = enemy.h;
+       
+        ctx.fillStyle = '#111';
+       
+        // Liquidy Ink Blob
+        let squishY = Math.sin(frameCount * 0.15 + x) * 6;
+        let squishX = Math.cos(frameCount * 0.15 + x) * 4;
+       
+        ctx.beginPath();
+        // Top point
+        ctx.moveTo(x + w/2, y - 5 + squishY);
+        // Right curve
+        ctx.bezierCurveTo(x + w + squishX, y + h/3, x + w + squishX/2, y + h, x + w/2, y + h);
+        // Left curve
+        ctx.bezierCurveTo(x - squishX/2, y + h, x - squishX, y + h/3, x + w/2, y - 5 + squishY);
+        ctx.fill();
+       
+        // Eyes
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(x + w/2 - 4, y + h/1.5 - 2, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + w/2 + 4, y + h/1.5 - 2, 2.5, 0, Math.PI*2); ctx.fill();
+       
+        // Drip particles heavily
+        if (frameCount % 4 === 0 && timeFreezeTimer === 0) {
+            particles.push({
+                x: x + w/2 + (Math.random()-0.5)*w,
+                y: y + h - Math.random()*5,
+                vx: (Math.random()-0.5)*0.5,
+                vy: Math.random() + 0.5,
+                size: Math.random()*2.5 + 1,
+                life: 15
+            });
+        }
+    }
+
+    function drawSpikes(x, y, w, h) {
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 1.5;
+        let peaks = Math.max(3, Math.floor(w / 15));
+        let step = w / peaks;
+        for(let pass=0; pass<2; pass++) {
+            ctx.beginPath(); ctx.moveTo(x, y+h);
+            for(let i=0; i<peaks; i++) {
+                let peakH = y + (Math.random()*5);
+                ctx.lineTo(x + (i*step) + (step/2), peakH);
+                ctx.lineTo(x + ((i+1)*step), y+h);
+            }
+            ctx.stroke();
+        }
+    }
+
+    function drawGoal(x, y, w, h) {
+        let c = '#222';
+        drawRoughLine(x+10, y+h, x+10, y, c, 2);
+        ctx.fillStyle = 'rgba(50, 200, 50, 0.7)';
+        ctx.beginPath(); ctx.moveTo(x+10, y); ctx.lineTo(x+w, y+10 + Math.sin(frameCount*0.1)*5); ctx.lineTo(x+10, y+20); ctx.fill();
+        drawRoughLine(x+10, y, x+w, y+10 + Math.sin(frameCount*0.1)*5, c, 1);
+        drawRoughLine(x+w, y+10 + Math.sin(frameCount*0.1)*5, x+10, y+20, c, 1);
+    }
+
+    function drawNotebookPaper() {
+        ctx.fillStyle = '#fdf6e3';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+       
+        ctx.strokeStyle = '#b2c8df';
+        ctx.lineWidth = 1;
+        let lineSpacing = 30;
+        let offsetY = cameraY % lineSpacing;
+        for (let y = -offsetY; y < canvas.height; y += lineSpacing) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(240, 160, 160, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(60, 0); ctx.lineTo(60, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(65, 0); ctx.lineTo(65, canvas.height); ctx.stroke();
+    }
+
+    function drawPlayer() {
+        const px = player.x;
+        const py = player.y;
+        let isShrunk = player.width < player.baseWidth;
+        let scaleFactor = isShrunk ? 0.5 : 1;
+
+        ctx.save();
+        ctx.translate(px, py);
+        if (!player.facingRight) ctx.scale(-1, 1);
+        ctx.scale(scaleFactor, scaleFactor);
+
+        let j = Math.sin(frameCount) * 0.5;
+
+        // Blink when invulnerable
+        if (player.invulnTimer > 0 && Math.floor(frameCount / 4) % 2 === 0) {
+            ctx.globalAlpha = 0.3;
+        }
+
+        // Draw active tools visuals
+        let c = '#111';
+        let t = toolList[currentToolIndex];
+       
+        if (t.id === 'umbrella' && usingTool) {
+            ctx.strokeStyle = c; ctx.lineWidth=2;
+            ctx.beginPath(); ctx.arc(0, -50, 20, Math.PI, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-20, -50); ctx.lineTo(0, -20); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(20, -50); ctx.lineTo(0, -20); ctx.stroke();
+        }
+        if (t.id === 'jetpack') {
+            drawRoughRect(-15, -30, 10, 20, false, c);
+            if (usingTool && t.fuel > 0) {
+                ctx.strokeStyle = '#ff8800';
+                ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(-10 + (Math.random()-0.5)*10, Math.random()*15); ctx.stroke();
+            }
+        }
+
+        let shieldTool = toolList.find(t=>t.id==='shield');
+        if (shieldTool.active) {
+            ctx.strokeStyle = 'rgba(100, 200, 255, 0.8)';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(0, -20, 30, 0, Math.PI*2); ctx.stroke();
+        }
+
+        // Custom drawn tool (ALWAYS visible if equipped)
+        if (t.id === 'custom' && t.image) {
+            ctx.save();
+            if (t.behavior === 'slash' && player.attackTimer > 0) {
+                let pPhase = 1 - (player.attackTimer / 15);
+                let angle = -Math.PI * 0.8 + (pPhase * Math.PI * 1.5);
+                let hx = Math.cos(angle)*12;
+                let hy = -22 + Math.sin(angle)*12;
+                ctx.translate(hx, hy);
+                ctx.rotate(angle + Math.PI/4);
+                ctx.drawImage(t.image, -12, -38, 48, 48);
+            } else if (t.behavior === 'shoot' && usingTool) {
+                // recoil slightly
+                ctx.translate(10, -25);
+                ctx.rotate(-0.2);
+                ctx.drawImage(t.image, -19, -19, 38, 38);
+            } else {
+                ctx.translate(17, -25);
+                ctx.drawImage(t.image, -19, -19, 38, 38);
+            }
+            ctx.restore();
+        }
+
+        // Head
+        ctx.strokeStyle = c;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, -32 + j, 6, 0, Math.PI * 2); ctx.stroke();
+       
+        // Body
+        ctx.beginPath(); ctx.moveTo(0, -26 + j); ctx.lineTo(0, -12); ctx.stroke();
+
+        // Limbs
+        if (player.attackTimer > 0) {
+            let pPhase = 1 - (player.attackTimer / 15);
+            let ext = Math.sin(pPhase * Math.PI) * 20;
+           
+            if (player.currentAttackType === 0) { // Punch
+                ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(ext,-22); ctx.stroke(); // Punch arm
+                ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(-8,-15); ctx.stroke(); // Back arm
+                // Normal legs
+                if (Math.abs(player.vx) > 0.5 && player.onGround) {
+                    let cycle = Math.sin(player.animFrame);
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-cycle*10,-6); ctx.lineTo(-cycle*12,0); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(cycle*10,-6); ctx.lineTo(cycle*12,0); ctx.stroke();
+                } else {
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-4,0); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(4,0); ctx.stroke();
+                }
+            } else if (player.currentAttackType === 1) { // Kick
+                ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(6,-28); ctx.stroke(); // Arms up
+                ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(-6,-28); ctx.stroke();
+               
+                ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(ext,-12 - ext*0.3); ctx.stroke(); // Kicking leg
+                ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-4,0); ctx.stroke(); // Standing leg
+            } else { // Sword
+                let angle = -Math.PI * 0.8 + (pPhase * Math.PI * 1.5);
+                let hx = Math.cos(angle)*12;
+                let hy = -22 + Math.sin(angle)*12;
+               
+                ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(hx, hy); ctx.stroke(); // Sword arm
+                ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(-8,-15); ctx.stroke(); // Back arm
+               
+                ctx.save();
+                ctx.translate(hx, hy);
+                ctx.rotate(angle + Math.PI/4);
+                ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(35, 0); ctx.stroke(); // Blade
+                ctx.beginPath(); ctx.moveTo(5, -6); ctx.lineTo(5, 6); ctx.stroke(); // Guard
+                ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(0, 2); ctx.stroke(); // Pommel
+               
+                // Swoosh line
+                if (pPhase > 0.2 && pPhase < 0.8) {
+                    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+                    ctx.beginPath(); ctx.arc(0, 0, 30, -Math.PI/2, 0); ctx.stroke();
+                }
+                ctx.restore();
+               
+                // Normal legs
+                if (Math.abs(player.vx) > 0.5 && player.onGround) {
+                    let cycle = Math.sin(player.animFrame);
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-cycle*10,-6); ctx.lineTo(-cycle*12,0); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(cycle*10,-6); ctx.lineTo(cycle*12,0); ctx.stroke();
+                } else {
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-4,0); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(4,0); ctx.stroke();
+                }
+            }
+        } else if (!player.onGround && player.wallSlideDirection !== 0) {
+            ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(10,-25); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(-10,-10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(8,-5); ctx.lineTo(10,0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-5,-2); ctx.stroke();
+        } else if (!player.onGround) {
+            ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(-10,-30); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(10,-15); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-8,-5); ctx.lineTo(-5,0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(8,-8); ctx.lineTo(10,-2); ctx.stroke();
+        } else if (Math.abs(player.vx) > 0.5) {
+            let cycle = Math.sin(player.animFrame);
+            ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(cycle*10,-15); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(-cycle*10,-15); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-cycle*10,-6); ctx.lineTo(-cycle*12,0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(cycle*10,-6); ctx.lineTo(cycle*12,0); ctx.stroke();
+        } else {
+            ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(-5,-10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-22); ctx.lineTo(5,-10); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(-4,0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(4,0); ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+
+    // --- MAIN GAME LOOP ---
+    function updateCamera() {
+        let targetX = player.x - canvas.width / 3;
+        let targetY = player.y - canvas.height / 1.5;
+        if (targetX < -50) targetX = -50;
+        cameraX += (targetX - cameraX) * 0.1;
+        cameraY += (targetY - cameraY) * 0.1;
+    }
+
+    let loopRunning = false;
+    function ensureLoop() {
+        if (loopRunning) return;
+        loopRunning = true;
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop() {
+        if (gameState !== 'playing') { loopRunning = false; return; }
+
+        if (timeFreezeTimer > 0) timeFreezeTimer--;
+
+        player.update();
+        updateCamera();
+
+        // Update temps
+        for (let i = levelData.length - 1; i >= 0; i--) {
+            let obj = levelData[i];
+            if (obj.temp) {
+                obj.timer--;
+                if (obj.timer <= 0) levelData.splice(i, 1);
+            } else if (obj.type === 'enemy') {
+                if (timeFreezeTimer === 0) {
+                    obj.x += obj.vx;
+                    if (obj.x <= obj.startX || obj.x + obj.w >= obj.endX) obj.vx *= -1;
+                }
+            }
+        }
+
+        // Update Particles (Splashes)
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            if (timeFreezeTimer === 0) {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += GRAVITY * 0.5;
+                p.life--;
+            }
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            let p = projectiles[i];
+            if (timeFreezeTimer === 0) {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += GRAVITY * 0.4;
+                p.life--;
+            }
+           
+            let destroyed = false;
+            // Hit boss
+            if (boss && p.x > boss.x && p.x < boss.x + boss.w && p.y > boss.y && p.y < boss.y + boss.h) {
+                boss.hp--;
+                destroyed = true;
+                saveGame();
+            } else {
+                // Hit platform or enemy
+                for (let j = levelData.length - 1; j >= 0; j--) {
+                    let obj = levelData[j];
+                    if (obj.type === 'enemy' && p.x > obj.x && p.x < obj.x + obj.w && p.y > obj.y && p.y < obj.y + obj.h) {
+                        levelData.splice(j, 1);
+                        destroyed = true;
+                        saveGame();
+                        break;
+                    }
+                    if (obj.type === 'platform' && p.x > obj.x && p.x < obj.x + obj.w && p.y > obj.y && p.y < obj.y + obj.h) {
+                        destroyed = true; break;
+                    }
+                }
+            }
+
+            if (destroyed || p.life <= 0) {
+                // Create Splash
+                let numDrops = 4 + Math.floor(Math.random() * 5);
+                for (let k = 0; k < numDrops; k++) {
+                    particles.push({
+                        x: p.x, y: p.y,
+                        vx: (Math.random() - 0.5) * 8,
+                        vy: (Math.random() - 0.5) * 8 - 2,
+                        size: Math.random() * 3 + 1,
+                        life: 20 + Math.random() * 20
+                    });
+                }
+                projectiles.splice(i, 1);
+            }
+        }
+
+        // Update Boss
+        if (boss && timeFreezeTimer === 0) {
+            boss.x += boss.vx;
+            boss.vy += GRAVITY;
+            boss.y += boss.vy;
+
+            if (boss.y + boss.h > 500) { boss.y = 500 - boss.h; boss.vy = 0; }
+           
+            if (boss.x < 0 || boss.x + boss.w > 1000) {
+                boss.vx *= -1;
+                boss.vy = -12; // Jump
+            }
+
+            let pRect = { x: player.x - player.width/2, y: player.y - player.height, w: player.width, h: player.height };
+            if (pRect.x < boss.x + boss.w && pRect.x + pRect.w > boss.x && pRect.y < boss.y + boss.h && pRect.y + pRect.h > boss.y) {
+                die();
+            }
+
+            if (boss.hp <= 0) {
+                levelData.push({ type: 'goal', x: 500, y: 460, w: 40, h: 40 });
+                levelData.push({ type: 'text', x: 400, y: 400, text: "VICTORY! ENTER THE DOOR." });
+                boss = null;
+                saveGame();
+            }
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawNotebookPaper();
+
+        ctx.save();
+        ctx.translate(-cameraX, -cameraY);
+
+        // Draw Grapple line behind objects
+        if (grapplePoint) {
+            drawRoughLine(player.x, player.y - player.height/2, grapplePoint.x, grapplePoint.y, '#444', 1);
+            ctx.beginPath(); ctx.arc(grapplePoint.x, grapplePoint.y, 4, 0, Math.PI*2); ctx.fill();
+        }
+
+        for (let obj of levelData) {
+            if (obj.type === 'platform') {
+                drawRoughRect(obj.x, obj.y, obj.w, obj.h, true, obj.temp ? 'rgba(50,150,255,0.8)' : null);
+            } else if (obj.type === 'spike') {
+                drawSpikes(obj.x, obj.y, obj.w, obj.h);
+            } else if (obj.type === 'door') {
+                drawDoor(obj.x, obj.y, obj.w, obj.h);
+            } else if (obj.type === 'enemy') {
+                drawEnemy(obj);
+            } else if (obj.type === 'goal') {
+                drawGoal(obj.x, obj.y, obj.w, obj.h);
+            } else if (obj.type === 'text') {
+                ctx.fillStyle = '#222'; ctx.font = "24px 'Caveat', cursive";
+                ctx.fillText(obj.text, obj.x + (Math.random()-0.5)*0.5, obj.y + (Math.random()-0.5)*0.5);
+            }
+        }
+
+        // Draw Projectiles (Water/Ink Blobs)
+        ctx.fillStyle = '#111';
+        for (let p of projectiles) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size || 5, 0, Math.PI*2);
+            // Tail to make it look liquid
+            ctx.arc(p.x - p.vx*0.5, p.y - p.vy*0.5, (p.size||5)*0.6, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        // Draw Particles (Splashes)
+        for (let p of particles) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+            ctx.fillStyle = `rgba(17, 17, 17, ${p.life / 40})`;
+            ctx.fill();
+        }
+
+        // Draw Boss
+        if (boss) {
+            let j = Math.sin(frameCount * 0.5) * 5;
+           
+            // Add ink drips to boss
+            if (frameCount % 3 === 0 && timeFreezeTimer === 0) {
+                 particles.push({
+                    x: boss.x + Math.random()*boss.w, y: boss.y + boss.h - 10,
+                    vx: 0, vy: 2, size: Math.random()*3 + 1, life: 20
+                });
+            }
+
+            ctx.strokeStyle = '#222'; ctx.lineWidth = 3;
+            ctx.beginPath();
+            for(let i=0; i<30; i++) {
+                let angle = (i/30) * Math.PI * 2;
+                let r = boss.w/2 + (Math.random()-0.5)*15;
+                ctx.lineTo(boss.x + boss.w/2 + Math.cos(angle)*r, boss.y + boss.h/2 + Math.sin(angle)*r + j);
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(boss.x + boss.w/2 - 15, boss.y + boss.h/2 - 10 + j, 8, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(boss.x + boss.w/2 + 15, boss.y + boss.h/2 - 10 + j, 8, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#222';
+            ctx.beginPath(); ctx.arc(boss.x + boss.w/2 - 15 + (player.x > boss.x ? 3 : -3), boss.y + boss.h/2 - 10 + j, 3, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(boss.x + boss.w/2 + 15 + (player.x > boss.x ? 3 : -3), boss.y + boss.h/2 - 10 + j, 3, 0, Math.PI*2); ctx.fill();
+        }
+
+        drawPlayer();
+        ctx.restore();
+
+        // UI Overlay
+        ctx.fillStyle = '#222';
+        ctx.font = "24px 'Caveat', cursive";
+        ctx.fillText(`Level: ${currentLevel} / 100`, 80, 40);
+        ctx.fillText(`Deaths: ${deathCount}`, 80, 70);
+
+        // Boss HP Bar
+        if (boss) {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(canvas.width/2 - 152, 18, 304, 24);
+            ctx.fillStyle = '#ff4444';
+            ctx.fillRect(canvas.width/2 - 150, 20, 300 * Math.max(0, boss.hp / boss.maxHp), 20);
+            ctx.fillStyle = '#fff'; ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+            ctx.fillText("GIANT SCRIBBLE", canvas.width/2, 35);
+            ctx.textAlign = "left";
+        }
+
+        // Tool UI
+        let currentTool = toolList[currentToolIndex];
+        let uiText = `Active Tool: ${currentTool.name}`;
+        if (currentTool.cooldown > 0) uiText += ` (Wait...)`;
+        else if (currentTool.id === 'jetpack') uiText += ` (Fuel: ${Math.floor(currentTool.fuel)}%)`;
+        else if (currentTool.id === 'shield' && currentTool.active) uiText += ` (Active!)`;
+       
+        ctx.fillText(uiText, 80, 100);
+
+        // Freeze effect overlay
+        if (timeFreezeTimer > 0) {
+            ctx.fillStyle = 'rgba(0, 200, 255, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        frameCount++;
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Start Game
+    function startGame(fresh = false) {
+        if (fresh) clearSave();
+        const saved = fresh ? null : readSave();
+        gameState = 'playing';
+        overlay.style.display = 'none';
+        if (saved) {
+            currentLevel = Math.max(1, Math.min(100, saved.currentLevel));
+            highestUnlockedLevel = Math.max(1, saved.highestUnlockedLevel || currentLevel);
+            deathCount = saved.deathCount || 0;
+        } else {
+            deathCount = 0;
+            currentLevel = 1;
+            highestUnlockedLevel = 1;
+        }
+        loadLevel();
+        frameCount = 0; cameraX = 0; cameraY = 0;
+        ensureLoop();
+    };
+
+    document.getElementById('btnStartGame').addEventListener('click', () => startGame(false));
+    document.getElementById('btnNewGame').addEventListener('click', () => startGame(true));
+    updateSaveButtons();
+    drawNotebookPaper();
+
+</script>
+
+
+<script src="/_sdk/editing_sdk.js"></script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a0307058d9c26a40',t:'MTc4MDAwNDY0Nw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
